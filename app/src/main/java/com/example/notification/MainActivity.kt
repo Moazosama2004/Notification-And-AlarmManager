@@ -12,9 +12,11 @@ import androidx.activity.result.contract.ActivityResultContract
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,75 +28,86 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.notification.ui.theme.NotificationTheme
+import java.time.LocalDateTime
 import kotlin.contracts.contract
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val alarm = AndroidAlarmManager(this)
+        var alarmItem : AlarmItem? = null
         setContent {
             NotificationTheme {
-                val context = LocalContext.current
-                var hasPermission by remember {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                        mutableStateOf(
-                            ContextCompat.checkSelfPermission(
-                                context,
-                                Manifest.permission.POST_NOTIFICATIONS
-                            ) == PackageManager.PERMISSION_GRANTED
-                        )
-                    } else {
-                        mutableStateOf(
-                            true
-                        )
-                    }
-                }
+                var secondsTexts by remember { mutableStateOf("") }
+                var message by remember { mutableStateOf("") }
 
-                val permissionLauncher = rememberLauncherForActivityResult(
-                    contract = ActivityResultContracts.RequestPermission(),
-                    onResult = { isGranted ->
-                        hasPermission = isGranted
-                    }
-                )
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(16.dp),
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
                     verticalArrangement = Arrangement.Center,
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    OutlinedTextField(
+                        value = secondsTexts,
+                        onValueChange = {
+                            secondsTexts = it
+                        }
 
-                    Text(
-                        text = if (hasPermission) "✅ Permission Granted" else "❌ Not Granted"
                     )
 
-                    Button(
-                        onClick = {
-                            permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    OutlinedTextField(
+                        value = message,
+                        onValueChange = {
+                            message = it
                         }
+
+                    )
+
+
+                    Row(
+
+                        horizontalArrangement = Arrangement.Center
                     ) {
-                        Text(
-                            text = "Ask Permission"
-                        )
-                    }
-                    Button(
-                        onClick = {
-                            if(hasPermission) {
-                                NotificationService(context).sendNotification()
+                        Button(
+                            onClick = {
+                                alarmItem = AlarmItem(
+                                    time = LocalDateTime.now()
+                                        .plusSeconds(secondsTexts.toLong()),
+                                    message = message
+                                )
+
+                                alarmItem?.let(
+                                    alarm::schedule
+                                )
+
                             }
+                        ) {
+                            Text(
+                                text = "Schdule"
+                            )
                         }
-                    ) {
-                        Text(
-                            text = "Send Notification"
-                        )
+
+                        Button(
+                            onClick = {
+                                alarmItem?.let(
+                                    alarm::cancel
+                                )
+                            }
+                        ) {
+                            Text(
+                                text = "Cancel"
+                            )
+                        }
                     }
                 }
+
             }
         }
     }
 }
 
-// 1. Define or create Channel done
-// 2. Define Notification
-// 3. Permissions
+// 1. Define item of Alarm {done}
+// 2. Define Alarm Service
+// 3. Define BroadCast
+// 4. Use it in ui
